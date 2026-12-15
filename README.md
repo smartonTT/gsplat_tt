@@ -6,6 +6,42 @@ alternate path, debug toggle and CPU fallback has been removed, and the ~40
 runtime `GSPLAT_TT_*` env flags are baked into compile-time constants
 (`host/config.h`, `host/env_config.h`).
 
+## Speed vs NVIDIA (Mip-NeRF 360 bicycle)
+
+Our numbers are measured on Tenstorrent Blackhole chips with frames rendered back to back
+(throughput), as of 2026-10-14. NVIDIA numbers are published figures, not measured here.
+
+**Rendering**, ms per view (lower is better)
+
+| Renderer | Hardware | Views | ms/view | FPS |
+|---|---|---|---:|---:|
+| this repo, `best-iter-231` | 1× Blackhole p150 | 30-view orbit, 1024×1024 | 7.30 | 137 |
+| this repo, `best-iter-229` | 1× Blackhole p150 | 169 training views, 1237×822 | 7.92 | 126 |
+| this repo, `best-iter-229` | 1× Blackhole p100 | 25 test views, 1237×822 | 9.21 | 109 |
+| this repo, alternate frames on 2 chips (from `best-iter-226`) | 2× Blackhole p150 | 30-view orbit, 1024×1024 | 4.23 | 237 |
+| INRIA 3DGS [1] | RTX 4090 | test views, 1237×822 | 6.18 | 162 |
+| gsplat [2] | RTX 4090 | 1237×822 | 4.40 | 228 |
+| TileGS [2] | RTX 4090 | 1237×822 | 3.98 | 251 |
+| Faster-GS inference renderer [1] | RTX 4090 | test views, 1237×822 | 1.83 | 547 |
+
+**Training**, ms per training step (lower is better; GPU rows are the 30,000-step run time
+divided by 30,000, bicycle at 1237×822)
+
+| Trainer | Hardware | Gaussians | ms/step | Test PSNR |
+|---|---|---|---:|---:|
+| this repo (work in progress) | 1× Blackhole p150 | 5.56M | backward pass alone: 90.2 (`best-iter-232`, one view); no full training run yet | – |
+| INRIA 3DGS [3] | RTX 4090 | 4.71M | 55.9 | 25.14 |
+| DashGaussian [3] | RTX 4090 | 4.70M | 19.9 | 25.31 |
+| FastGS [3] | RTX 4090 | 0.54M | 3.84 | 24.84 |
+| LiteGS [4] | RTX 4090 | 1.0M | about 1.1 (33 s total; step count not stated) | 25.10 |
+
+[1] Faster-GS, CVPR 2026, Table 6 ([pdf](https://fhahlbohm.github.io/faster-gaussian-splatting/assets/hahlbohm2026fastergs.pdf)).
+[2] TileGS, Table 5, end to end ([arXiv:2609.03613](https://arxiv.org/abs/2609.03613)).
+[3] FastGS, Table 17 ([arXiv:2511.04283](https://arxiv.org/abs/2511.04283)).
+[4] LiteGS README, bicycle row, 33 s on an RTX 4090 ([github.com/MooreThreads/LiteGS](https://github.com/MooreThreads/LiteGS)).
+
+*[Authored by AI]*
+
 The renderer is **environment-independent**: it always runs the single
 production configuration regardless of env. Correctness anchor (bicycle hero):
 
